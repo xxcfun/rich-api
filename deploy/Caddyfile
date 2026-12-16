@@ -1,0 +1,16 @@
+api.rich.xxcfun.cn {
+    @readOnly {
+        method GET HEAD OPTIONS
+        path /api/*
+    }
+
+    handle @readOnly {
+        reverse_proxy 127.0.0.1:8000 {
+            header_up Host 127.0.0.1:8000
+        }
+    }
+
+    handle {
+        respond 404
+    }
+}

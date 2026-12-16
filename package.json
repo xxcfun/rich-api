@@ -1,0 +1,17 @@
+{
+  "name": "rich-backend",
+  "private": true,
+  "type": "module",
+  "version": "6.1.0",
+  "scripts": {
+    "evaluate:forward:dlt": "npm run evaluate:forward -- --dlt",
+    "evaluate:forward": "node_modules/.bin/esbuild scripts/forward.ts --bundle --platform=node --loader:.csv=text --outfile=node_modules/.cache/rising-forward.cjs && node node_modules/.cache/rising-forward.cjs",
+    "api": ".venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers",
+    "test:api": ".venv/bin/python -m unittest discover -s backend"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.5.0",
+    "papaparse": "5.7.2",
+    "esbuild": "0.28.2"
+  }
+}

@@ -18,6 +18,20 @@ class Tests(unittest.TestCase):
         app.state.stop = Event()
         self.client = TestClient(app, base_url='http://127.0.0.1:8000', client=('127.0.0.1', 12345))
 
+    def test_replay_prefix(self):
+        import json
+        url = '/api/v1/ssq/replay/2016144'
+        self.assertEqual(self.client.post(url).status_code, 403)
+        with patch('backend.main.subprocess.run') as worker:
+            worker.return_value.stdout = '[]'
+            response = self.client.post(url, headers={'x-rising-action': 'models'})
+            self.assertEqual(response.json()['cutoff'], '2016143')
+            game, rows = json.loads(worker.call_args.kwargs['input'])
+            self.assertEqual(game, 'ssq')
+            self.assertEqual(rows[0]['issue'], '2003001')
+            self.assertEqual(rows[-1]['issue'], '2016143')
+            self.assertTrue(all(r['issue'] < '2016144' for r in rows))
+
     def test_archives(self):
         self.assertEqual(self.client.get('/api/health').json()['status'], 'ok')
         for game, first in [('ssq', '2003001'), ('dlt', '07001')]:

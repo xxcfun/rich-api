@@ -1,5 +1,6 @@
 """Local draw service. Run a single worker so refreshes share one lock."""
 import os
+import json
 from contextlib import asynccontextmanager
 from threading import Event, Thread
 from backend import jobs, registry, operations, center, audit, dashboard, diagnostics
@@ -285,3 +286,25 @@ def update(game):
     finally:
         if state['sync']=='同步中':
             state.update(sync='同步失败',added=0)
+
+
+@app.post('/api/v1/{game}/replay/{issue}')
+def replay(game: Game, issue: str, request: Request):
+    require_center(request)
+    rows = archive(game)[1]
+    index = next((i for i, row in enumerate(rows) if row['issue'] == issue), None)
+    if index is None:
+        raise HTTPException(404, '历史库中没有该期')
+    if index < 431:
+        raise HTTPException(422, '机器学习模型至少需要 431 期历史')
+    if not jobs.training.acquire(blocking=False):
+        raise HTTPException(409, '已有训练任务，请稍后重试')
+    try:
+        proc = subprocess.run([sys.executable, '-m', 'backend.replay'], cwd=ROOT,
+                              env=jobs.worker_env(), timeout=600, check=True, text=True,
+                              input=json.dumps([game, rows[:index]]), stdout=subprocess.PIPE)
+        return dict(cutoff=rows[index-1]['issue'], predictions=json.loads(proc.stdout))
+    except (subprocess.SubprocessError, ValueError) as exc:
+        raise HTTPException(503, '逐期训练失败，请检查本机训练环境') from exc
+    finally:
+        jobs.training.release()
